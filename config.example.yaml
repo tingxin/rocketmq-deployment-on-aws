@@ -1,0 +1,121 @@
+# RocketMQ AWS 部署配置文件示例
+# 复制此文件为 config.yaml 并修改相应的值
+
+# AWS 基础配置
+aws:
+  # AWS 区域
+  region: us-east-1
+  
+  # 使用现有 VPC ID（必填）
+  vpc_id: vpc-xxxxxxxxx
+  
+  # 子网配置（使用现有子网，建议使用私有子网）
+  # 至少需要 1 个子网，建议 3 个分布在不同可用区
+  subnets:
+    - subnet_id: subnet-xxxxxxxxx  # 替换为你的子网 ID
+      availability_zone: us-east-1a
+    - subnet_id: subnet-yyyyyyyyy
+      availability_zone: us-east-1b
+    - subnet_id: subnet-zzzzzzzzz
+      availability_zone: us-east-1c
+  
+  # EC2 密钥对名称（必填）
+  key_name: your-key-pair-name
+  
+  # 本地 SSH 私钥路径（必填）
+  ssh_key_path: ~/.ssh/your-key-pair.pem
+
+# RocketMQ 配置
+rocketmq:
+  # RocketMQ 版本
+  version: "5.3.2"
+  
+  # 下载地址
+  download_url: "https://dist.apache.org/repos/dist/release/rocketmq/5.3.2/rocketmq-all-5.3.2-bin-release.zip"
+  
+  # 集群名称
+  cluster_name: RocketMQ-Cluster
+  
+  # NameServer 配置
+  nameserver:
+    count: 3  # NameServer 数量（建议 3 个）
+    instance_type: m5.large  # 实例类型
+    volume_size: 50  # 磁盘大小（GB）
+    jvm_heap: 4g  # JVM 堆内存
+  
+  # Broker 配置
+  broker:
+    # Master 节点配置
+    masters:
+      - name: broker-a
+        instance_type: m5.xlarge
+        subnet_index: 0  # 使用第 1 个子网
+        volume_size: 500
+        jvm_heap: 8g
+      
+      - name: broker-b
+        instance_type: m5.xlarge
+        subnet_index: 1  # 使用第 2 个子网
+        volume_size: 500
+        jvm_heap: 8g
+    
+    # Slave 节点配置
+    slaves:
+      - name: broker-a
+        master_name: broker-a  # 对应的 Master
+        instance_type: m5.xlarge
+        subnet_index: 2  # 使用第 3 个子网
+        volume_size: 500
+        jvm_heap: 8g
+      
+      - name: broker-b
+        master_name: broker-b
+        instance_type: m5.xlarge
+        subnet_index: 2
+        volume_size: 500
+        jvm_heap: 8g
+    
+    # Broker 通用配置
+    file_reserved_time: 48  # 文件保留时间（小时）
+    flush_disk_type: ASYNC_FLUSH  # 刷盘方式: ASYNC_FLUSH 或 SYNC_FLUSH
+    broker_role_master: ASYNC_MASTER  # Master 角色: ASYNC_MASTER 或 SYNC_MASTER
+    enable_proxy: true  # 启用 Proxy
+    auto_create_topic: false  # 自动创建 Topic（生产环境建议 false）
+
+# 安全配置
+security:
+  # 允许访问的 CIDR（可以是 VPC CIDR 或特定 IP 段）
+  allowed_cidr: 10.0.0.0/16
+  
+  # 是否启用 ACL 权限控制（推荐设置为 false，避免配置问题）
+  enable_acl: false
+  
+  # ACL 账号配置
+  acl_accounts:
+    # 管理员账号
+    - access_key: admin
+      secret_key: admin123456
+      admin: true
+    
+    # 生产者账号
+    - access_key: producer_user
+      secret_key: producer_pass123
+      admin: false
+      permissions:
+        - topic: "*"
+          perm: PUB
+    
+    # 消费者账号
+    - access_key: consumer_user
+      secret_key: consumer_pass123
+      admin: false
+      permissions:
+        - topic: "*"
+          perm: SUB
+
+# 资源标签
+tags:
+  Project: RocketMQ
+  Environment: Production
+  ManagedBy: Python-Deployment-Script
+  Owner: YourName
